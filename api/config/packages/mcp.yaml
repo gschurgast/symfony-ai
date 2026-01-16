@@ -1,0 +1,16 @@
+mcp:
+    app: 'symfony-crm-mcp'
+    version: '1.0.0'
+    instructions: |
+        This MCP server provides CRM capabilities for managing customers, orders, invoices, and support incidents.
+        Use these tools to search for customers, view their orders and invoices, find product documentation, and create support tickets.
+
+    client_transports:
+        stdio: true
+        http: true
+
+    http:
+        path: /_mcp
+        session:
+            store: file
+            ttl: 3600

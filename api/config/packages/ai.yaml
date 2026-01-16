@@ -1,0 +1,11 @@
+# config/packages/ai.yaml
+# Note: Les agents Symfony AI ne sont plus utilisés directement
+# Le ChatController utilise maintenant les APIs OpenAI/Anthropic directement
+# avec les tools découverts via MCP HTTP
+
+ai:
+    platform:
+        openai:
+            api_key: '%env(OPENAI_API_KEY)%'
+        anthropic:
+            api_key: '%env(ANTHROPIC_API_KEY)%'
