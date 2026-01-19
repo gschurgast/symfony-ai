@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Service\Ai\AiServiceInterface;
-use App\Service\Ai\AnthropicService;
-use App\Service\Ai\OpenAiService;
+use App\Service\Ai\AiChatService;
 use App\Service\Mcp\Endpoint\CrmEndpoint;
 use App\Service\Mcp\McpService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -36,8 +34,7 @@ PROMPT;
 
     public function __construct(
         private readonly McpService $mcpService,
-        private readonly OpenAiService $openAiService,
-        private readonly AnthropicService $anthropicService,
+        private readonly AiChatService $aiChatService,
         private readonly CrmEndpoint $crmEndpoint,
     ) {
         // Configure MCP servers
@@ -60,33 +57,23 @@ PROMPT;
             // Get all tools from all MCP servers
             $tools = $this->mcpService->getAllTools();
 
-            // Build messages
-            $messages = [
-                ['role' => 'system', 'content' => self::SYSTEM_PROMPT],
-            ];
+            // Determine provider based on agent name
+            $provider = $agentName === 'crm2' ? 'anthropic' : 'openai';
 
-            foreach ($conversationHistory as $msg) {
-                $messages[] = ['role' => $msg['role'], 'content' => $msg['content']];
-            }
-
-            $messages[] = ['role' => 'user', 'content' => $userMessage];
-
-            // Call the appropriate LLM with tool handling
-            $aiService = $agentName === 'crm2' ? $this->anthropicService : $this->openAiService;
-
-            $result = $aiService->processWithTools(
-                $messages,
-                $tools,
-                fn(string $name, array $arguments) => $this->mcpService->callTool($name, $arguments)
+            // Call the AI service with tool handling
+            $result = $this->aiChatService->chat(
+                userMessage: $userMessage,
+                history: $conversationHistory,
+                systemPrompt: self::SYSTEM_PROMPT,
+                mcpTools: $tools,
+                toolExecutor: fn(string $name, array $arguments) => $this->mcpService->callTool($name, $arguments),
+                provider: $provider,
             );
 
-            $content = $result['content'];
-            $toolCallsMade = $result['tool_calls_made'];
-
             return new JsonResponse([
-                'response' => $content,
+                'response' => $result['content'],
                 'agent' => $agentName,
-                'tool_calls_made' => $toolCallsMade,
+                'tool_calls_made' => $result['tool_calls_made'],
                 'mcp_servers' => $this->mcpService->getServerNames(),
             ]);
 
